@@ -18,7 +18,7 @@ The Burp Suite Certified Practitioner exam does not do that.
 
 ## Setup: what I'm actually preparing for
 
-BSCP is PortSwigger's hands-on practical certification. Three stages — Foothold, Privilege Escalation, Data Exfiltration — six hours, real labs, and no category label anywhere. You get an application and a clock. Figuring out what's actually wrong with it *is* the exam, not a preamble to it.
+BSCP is PortSwigger's hands-on practical certification. Three stages — Foothold, Privilege Escalation, Data Exfiltration — four hours, real labs, and no category label anywhere. You get an application and a clock. Figuring out what's actually wrong with it *is* the exam, not a preamble to it.
 
 I'm using [botesjuan's BSCP study repo](https://github.com/botesjuan/Burp-Suite-Certified-Practitioner-Exam-Study) as the backbone: a category checklist mapped onto the three stages, plus Python verification scripts I'm under strict instructions from myself not to open until after I've tried a lab manually — using them first would mean the lab never actually counted as attempted. No exam date booked yet. That's deliberate: I'd rather commit to a date once the plan has survived contact with actual labs, not before.
 

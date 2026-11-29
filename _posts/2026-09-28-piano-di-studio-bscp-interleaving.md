@@ -18,7 +18,7 @@ L'esame Burp Suite Certified Practitioner non funziona così.
 
 ## Setup: per cosa mi sto davvero preparando
 
-BSCP è la certificazione pratica di PortSwigger. Tre stage — Foothold, Privilege Escalation, Data Exfiltration — sei ore, lab veri, e nessuna etichetta di categoria da nessuna parte. Ti danno un'applicazione e un cronometro. Capire cosa c'è davvero che non va *è* l'esame, non un preambolo.
+BSCP è la certificazione pratica di PortSwigger. Tre stage — Foothold, Privilege Escalation, Data Exfiltration — quattro ore, lab veri, e nessuna etichetta di categoria da nessuna parte. Ti danno un'applicazione e un cronometro. Capire cosa c'è davvero che non va *è* l'esame, non un preambolo.
 
 Uso il [repo di studio BSCP di botesjuan](https://github.com/botesjuan/Burp-Suite-Certified-Practitioner-Exam-Study) come ossatura: una checklist di categorie mappate sui tre stage, più degli script Python di verifica che mi sono vietato da solo di aprire finché non ho provato un lab a mano — usarli prima significherebbe che quel lab non è mai stato davvero tentato. Nessuna data d'esame prenotata ancora. È voluto: preferisco impegnarmi su una data una volta che il piano avrà superato il contatto con i lab veri, non prima.
 
