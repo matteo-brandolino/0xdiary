@@ -1,0 +1,16 @@
+{%- comment -%}
+  Chirpy head customization hook (injected just before </head>).
+  Emits hreflang alternate links so Google pairs the EN/IT versions of each
+  bilingual post (posts carry a shared `page_id`) and serves the right language.
+  jekyll-seo-tag does not emit these, and jekyll-polyglot does not either.
+{%- endcomment -%}
+{%- if page.page_id and page.layout == 'post' -%}
+  {%- for lang in site.languages -%}
+    {%- if lang == site.default_lang -%}
+      <link rel="alternate" hreflang="{{ lang }}" href="{{ site.url }}{{ site.baseurl }}{{ page.permalink }}">
+    {%- else -%}
+      <link rel="alternate" hreflang="{{ lang }}" href="{{ site.url }}{{ site.baseurl }}/{{ lang }}{{ page.permalink }}">
+    {%- endif -%}
+  {%- endfor -%}
+  <link rel="alternate" hreflang="x-default" href="{{ site.url }}{{ site.baseurl }}{{ page.permalink }}">
+{%- endif -%}

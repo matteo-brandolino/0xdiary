@@ -5,6 +5,10 @@ date: 2026-12-03
 categories: [web-security, walkthrough]
 tags: [portswigger, bscp, mystery-lab, burp-suite, file-upload, dom-xss, business-logic, csrf, ssrf, open-redirect, identification]
 excerpt: "Altri cinque roll a freddo sul Mystery Lab vero di PortSwigger, e il filo scomodo è che non una volta il tool mi ha passato la risposta. Il peggiore è il roll in cui Burp segnalava sicuro 'Request manipulation (DOM-based)' su un sink xhr.open — e la XSS vera era una escapeHTML bucata tre righe sotto, visibile solo leggendo il sorgente. Ogni roll si è deciso leggendo qualcosa che il pannello non mostrava: i byte che l'upload validava, il sorgente, l'aritmetica, a quale cookie era legato il token, il redirect che il server seguiva in silenzio."
+description: "Cinque roll sul Mystery Lab: il tool non dava mai la risposta — Burp ha pure nominato il sink sbagliato — e la soluzione stava sempre una lettura più sotto."
+image:
+  path: /assets/img/favicons/android-chrome-512x512.png
+  alt: "0xdiary"
 lang: it
 page_id: the-wrong-sink
 permalink: /posts/the-wrong-sink/
