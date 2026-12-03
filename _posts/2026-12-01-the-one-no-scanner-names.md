@@ -94,18 +94,18 @@ csrf=6gRD7FBPSVxqIgZNhNIIErVxAh2fobTu&username=carlos
 Credentials worked this time, so the bug was behind the login. The tell wasn't a scan — it was a feature. On my own account page I could edit `user.name`, and there was a display preference that controlled whether comments showed my username or my full name. The moment I saw a user-controlled value being *referenced by name* into a rendered template, I stopped reasoning and ran the one probe that settles it:
 
 ```
-blog-post-author-display=user.name}}{{7*7}}&csrf=...
+blog-post-author-display=user.name}}{% raw %}{{7*7}}{% endraw %}&csrf=...
 ```
 
-The comment rendered `49`. Not `7*7`, not `{{7*7}}` — the *result*. The server evaluated my input, so it's **server-side template injection**. And the `}}` at the front of my payload is the detail that names the exact variant: my value doesn't land in free text, it lands *inside an existing template expression* like `{{ user.name }}`. That's **code context** — I don't open the braces, I have to *close* the ones already there (`user.name}}`) before my own expression will parse. The `}}{{7*7}}→49` test is the universal SSTI probe, but in code context the raw `{{7*7}}` alone does nothing; if it won't fire, break out of the surrounding context before you write off the vuln.
+The comment rendered `49`. Not `7*7`, not `{% raw %}{{7*7}}{% endraw %}` — the *result*. The server evaluated my input, so it's **server-side template injection**. And the `}}` at the front of my payload is the detail that names the exact variant: my value doesn't land in free text, it lands *inside an existing template expression* like `{% raw %}{{ user.name }}{% endraw %}`. That's **code context** — I don't open the braces, I have to *close* the ones already there (`user.name}}`) before my own expression will parse. The `}}{% raw %}{{7*7}}{% endraw %}→49` test is the universal SSTI probe, but in code context the raw `{% raw %}{{7*7}}{% endraw %}` alone does nothing; if it won't fire, break out of the surrounding context before you write off the vuln.
 
 The engine fell out of the exploit syntax. This payload:
 
 ```
-blog-post-author-display=user.name}}{% import os %}{{os.system('rm /home/carlos/morale.txt')}}
+blog-post-author-display=user.name}}{% raw %}{% import os %}{% endraw %}{% raw %}{{os.system('rm /home/carlos/morale.txt')}}{% endraw %}
 ```
 
-is **Tornado** (Python) — `{% import os %}` is its statement syntax, and no other common engine imports a module that way. So the identification is two layered reads: `}}→49` says *SSTI in code context*, and `{% import %}` says *Tornado*, and the second read is what picks the RCE payload. One request, `morale.txt` gone. **Stage 3, non-interactive** — recognized on sight because the finite pool keeps handing me contexts I've already met.
+is **Tornado** (Python) — `{% raw %}{% import os %}{% endraw %}` is its statement syntax, and no other common engine imports a module that way. So the identification is two layered reads: `}}→49` says *SSTI in code context*, and `{% raw %}{% import %}{% endraw %}` says *Tornado*, and the second read is what picks the RCE payload. One request, `morale.txt` gone. **Stage 3, non-interactive** — recognized on sight because the finite pool keeps handing me contexts I've already met.
 
 ### Roll 4 — Change one parameter, get no error (OAuth account hijacking via `redirect_uri`)
 
@@ -185,7 +185,7 @@ The third thread is about the trap that showed up twice in different clothes: **
 
 ## Exam and field
 
-**The identification tells, fastest first.** A Stage 1 page with almost nothing to click is not a dead end — the emptiness is the hint, and the move is a by-hand sweep of invisible surfaces: `/.git/`, `/.svn/`, backups (`.bak`/`~`/`.old`), source maps, `robots.txt`. A `Host` header that produces an out-of-band hit is routing-based SSRF; point it at `192.168.0.0/24` and let Intruder find the internal panel. A user-controlled value referenced *by name* into a rendered template is SSTI — prove it with `}}{{7*7}}` (the `}}` matters, because code context means you break out first), then read the engine off the exploit syntax (`{% import %}` is Tornado). An OAuth flow where changing `redirect_uri` draws no error is account hijacking — steal the `code` from the exploit-server log, replay it once. And a cache with an unkeyed `X-Forwarded-Scheme` is the two-header poisoning variant: one header triggers the redirect, the other aims it.
+**The identification tells, fastest first.** A Stage 1 page with almost nothing to click is not a dead end — the emptiness is the hint, and the move is a by-hand sweep of invisible surfaces: `/.git/`, `/.svn/`, backups (`.bak`/`~`/`.old`), source maps, `robots.txt`. A `Host` header that produces an out-of-band hit is routing-based SSRF; point it at `192.168.0.0/24` and let Intruder find the internal panel. A user-controlled value referenced *by name* into a rendered template is SSTI — prove it with `}}{% raw %}{{7*7}}{% endraw %}` (the `}}` matters, because code context means you break out first), then read the engine off the exploit syntax (`{% raw %}{% import %}{% endraw %}` is Tornado). An OAuth flow where changing `redirect_uri` draws no error is account hijacking — steal the `code` from the exploit-server log, replay it once. And a cache with an unkeyed `X-Forwarded-Scheme` is the two-header poisoning variant: one header triggers the redirect, the other aims it.
 
 **No tool has a signature for a committed secret.** This is the exam point I'd underline. Burp's Scanner finds sinks — things that respond differently to a payload. It does not find a password someone committed and deleted, a `.git` folder left world-readable, a backup file at a guessable name, because none of those answer a probe. When the Scanner comes back empty on a sparse Stage 1 lab, that's not "no bug" — it's "the bug isn't a sink," and the next move is content discovery by hand, not a bigger scan.
 
@@ -195,7 +195,7 @@ The third thread is about the trap that showed up twice in different clothes: **
 
 ## What comes next
 
-Last run I said the next metric was "once the Scanner names the category, how cleanly do I own the variant?" This session answered that for four of five — and then handed me a fifth the Scanner never names at all, which points at the real gap. So the next sessions deliberately hunt the *un-scannable* Stage 1 labs: information disclosure, the ones where the win is content discovery and reading what's exposed, not weaponizing a sink. I want the by-hand invisible-surface sweep to be as automatic as the `}}{{7*7}}` reflex already is — the move I reach for the instant a page gives me nothing, instead of twenty minutes into beating on the one form it does. When "the Scanner found nothing" triggers a methodical hunt instead of a shrug, I book the exam.
+Last run I said the next metric was "once the Scanner names the category, how cleanly do I own the variant?" This session answered that for four of five — and then handed me a fifth the Scanner never names at all, which points at the real gap. So the next sessions deliberately hunt the *un-scannable* Stage 1 labs: information disclosure, the ones where the win is content discovery and reading what's exposed, not weaponizing a sink. I want the by-hand invisible-surface sweep to be as automatic as the `}}{% raw %}{{7*7}}{% endraw %}` reflex already is — the move I reach for the instant a page gives me nothing, instead of twenty minutes into beating on the one form it does. When "the Scanner found nothing" triggers a methodical hunt instead of a shrug, I book the exam.
 
 ## Takeaways
 

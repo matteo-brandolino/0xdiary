@@ -94,18 +94,18 @@ csrf=6gRD7FBPSVxqIgZNhNIIErVxAh2fobTu&username=carlos
 Le credenziali hanno funzionato stavolta, quindi il bug era dietro il login. Il tell non è stato uno scan — è stata una feature. Sulla mia pagina account potevo modificare `user.name`, e c'era una preferenza di visualizzazione che controllava se i commenti mostravano il mio username o il mio nome completo. Nel momento in cui ho visto un valore controllato dall'utente *riferito per nome* dentro un template renderizzato, ho smesso di ragionare e ho lanciato l'unico probe che chiude la questione:
 
 ```
-blog-post-author-display=user.name}}{{7*7}}&csrf=...
+blog-post-author-display=user.name}}{% raw %}{{7*7}}{% endraw %}&csrf=...
 ```
 
-Il commento ha renderizzato `49`. Non `7*7`, non `{{7*7}}` — il *risultato*. Il server ha valutato il mio input, quindi è **server-side template injection**. E il `}}` all'inizio del payload è il dettaglio che nomina la variante esatta: il mio valore non atterra in testo libero, atterra *dentro un'espressione del template già esistente* come `{{ user.name }}`. È **code context** — non apro io le parentesi, devo *chiudere* quelle già lì (`user.name}}`) prima che la mia espressione venga parsata. Il test `}}{{7*7}}→49` è il probe universale per l'SSTI, ma in code context il `{{7*7}}` nudo da solo non fa nulla; se non scatta, rompi il contesto circostante prima di scartare la vuln.
+Il commento ha renderizzato `49`. Non `7*7`, non `{% raw %}{{7*7}}{% endraw %}` — il *risultato*. Il server ha valutato il mio input, quindi è **server-side template injection**. E il `}}` all'inizio del payload è il dettaglio che nomina la variante esatta: il mio valore non atterra in testo libero, atterra *dentro un'espressione del template già esistente* come `{% raw %}{{ user.name }}{% endraw %}`. È **code context** — non apro io le parentesi, devo *chiudere* quelle già lì (`user.name}}`) prima che la mia espressione venga parsata. Il test `}}{% raw %}{{7*7}}{% endraw %}→49` è il probe universale per l'SSTI, ma in code context il `{% raw %}{{7*7}}{% endraw %}` nudo da solo non fa nulla; se non scatta, rompi il contesto circostante prima di scartare la vuln.
 
 L'engine è caduto fuori dalla sintassi dell'exploit. Questo payload:
 
 ```
-blog-post-author-display=user.name}}{% import os %}{{os.system('rm /home/carlos/morale.txt')}}
+blog-post-author-display=user.name}}{% raw %}{% import os %}{% endraw %}{% raw %}{{os.system('rm /home/carlos/morale.txt')}}{% endraw %}
 ```
 
-è **Tornado** (Python) — `{% import os %}` è la sua sintassi di statement, e nessun altro engine comune importa un modulo così. Quindi l'identificazione è una lettura a due livelli: `}}→49` dice *SSTI in code context*, e `{% import %}` dice *Tornado*, ed è la seconda lettura a scegliere il payload per l'RCE. Una richiesta, `morale.txt` sparito. **Stage 3, non interattivo** — riconosciuto a vista perché il pool finito continua a passarmi contesti che ho già incontrato.
+è **Tornado** (Python) — `{% raw %}{% import os %}{% endraw %}` è la sua sintassi di statement, e nessun altro engine comune importa un modulo così. Quindi l'identificazione è una lettura a due livelli: `}}→49` dice *SSTI in code context*, e `{% raw %}{% import %}{% endraw %}` dice *Tornado*, ed è la seconda lettura a scegliere il payload per l'RCE. Una richiesta, `morale.txt` sparito. **Stage 3, non interattivo** — riconosciuto a vista perché il pool finito continua a passarmi contesti che ho già incontrato.
 
 ### Roll 4 — Cambia un parametro, nessun errore (OAuth account hijacking via `redirect_uri`)
 
@@ -185,7 +185,7 @@ Il terzo filo riguarda la trappola che è comparsa due volte in vesti diverse: *
 
 ## Esame e campo
 
-**I tell di identificazione, dal più veloce.** Una pagina Stage 1 con quasi niente su cui cliccare non è un vicolo cieco — il vuoto è l'indizio, e la mossa è una spazzata a mano delle superfici invisibili: `/.git/`, `/.svn/`, backup (`.bak`/`~`/`.old`), source map, `robots.txt`. Un header `Host` che produce un hit out-of-band è routing-based SSRF; puntalo su `192.168.0.0/24` e lascia che Intruder trovi il pannello interno. Un valore controllato dall'utente riferito *per nome* dentro un template renderizzato è SSTI — provalo con `}}{{7*7}}` (il `}}` conta, perché code context vuol dire che prima devi uscire dal contesto), poi leggi l'engine dalla sintassi dell'exploit (`{% import %}` è Tornado). Un flusso OAuth dove cambiare `redirect_uri` non dà errore è account hijacking — ruba il `code` dal log dell'exploit server, rigiocalo una volta. E una cache con `X-Forwarded-Scheme` unkeyed è la variante di poisoning a due header: un header innesca il redirect, l'altro lo dirige.
+**I tell di identificazione, dal più veloce.** Una pagina Stage 1 con quasi niente su cui cliccare non è un vicolo cieco — il vuoto è l'indizio, e la mossa è una spazzata a mano delle superfici invisibili: `/.git/`, `/.svn/`, backup (`.bak`/`~`/`.old`), source map, `robots.txt`. Un header `Host` che produce un hit out-of-band è routing-based SSRF; puntalo su `192.168.0.0/24` e lascia che Intruder trovi il pannello interno. Un valore controllato dall'utente riferito *per nome* dentro un template renderizzato è SSTI — provalo con `}}{% raw %}{{7*7}}{% endraw %}` (il `}}` conta, perché code context vuol dire che prima devi uscire dal contesto), poi leggi l'engine dalla sintassi dell'exploit (`{% raw %}{% import %}{% endraw %}` è Tornado). Un flusso OAuth dove cambiare `redirect_uri` non dà errore è account hijacking — ruba il `code` dal log dell'exploit server, rigiocalo una volta. E una cache con `X-Forwarded-Scheme` unkeyed è la variante di poisoning a due header: un header innesca il redirect, l'altro lo dirige.
 
 **Nessun tool ha una firma per un segreto committato.** È il punto d'esame che sottolineerei. Lo Scanner di Burp trova sink — cose che rispondono diversamente a un payload. Non trova una password che qualcuno ha committato e cancellato, una cartella `.git` lasciata leggibile da tutti, un file di backup a un nome indovinabile, perché nessuno di questi risponde a un probe. Quando lo Scanner torna vuoto su un lab Stage 1 scarno, non è "nessun bug" — è "il bug non è un sink", e la mossa successiva è content discovery a mano, non uno scan più grosso.
 
@@ -195,7 +195,7 @@ Il terzo filo riguarda la trappola che è comparsa due volte in vesti diverse: *
 
 ## Cosa viene dopo
 
-L'ultima sessione dicevo che la metrica successiva era "una volta che lo Scanner nomina la categoria, quanto pulito possiedo la variante?". Questa sessione ha risposto per quattro su cinque — e poi me ne ha passato un quinto che lo Scanner non nomina affatto, e quello punta al gap vero. Quindi le prossime sessioni cacceranno di proposito i lab Stage 1 *non scansionabili*: information disclosure, quelli dove la vittoria è content discovery e leggere ciò che è esposto, non weaponizzare un sink. Voglio che la spazzata a mano delle superfici invisibili sia automatica quanto lo è già il riflesso `}}{{7*7}}` — la mossa a cui arrivo nell'istante in cui una pagina non mi dà niente, invece che venti minuti dentro il martellare l'unico form che mi dà. Quando "lo Scanner non ha trovato niente" innescherà una caccia metodica invece di un'alzata di spalle, prenoto l'esame.
+L'ultima sessione dicevo che la metrica successiva era "una volta che lo Scanner nomina la categoria, quanto pulito possiedo la variante?". Questa sessione ha risposto per quattro su cinque — e poi me ne ha passato un quinto che lo Scanner non nomina affatto, e quello punta al gap vero. Quindi le prossime sessioni cacceranno di proposito i lab Stage 1 *non scansionabili*: information disclosure, quelli dove la vittoria è content discovery e leggere ciò che è esposto, non weaponizzare un sink. Voglio che la spazzata a mano delle superfici invisibili sia automatica quanto lo è già il riflesso `}}{% raw %}{{7*7}}{% endraw %}` — la mossa a cui arrivo nell'istante in cui una pagina non mi dà niente, invece che venti minuti dentro il martellare l'unico form che mi dà. Quando "lo Scanner non ha trovato niente" innescherà una caccia metodica invece di un'alzata di spalle, prenoto l'esame.
 
 ## Takeaway
 
